@@ -1,0 +1,13 @@
+node_modules/
+.next/
+out/
+build/
+.env
+data/analytics.db
+data/analytics.db-journal
+data/analytics.db-shm
+data/analytics.db-wal
+data/snapshots/
+inference-service/__pycache__/
+*.log
+.DS_Store

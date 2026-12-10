@@ -1,0 +1,123 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model RoiPreset {
+  id          String            @id @default(cuid())
+  name        String
+  videoName   String?
+  polygonJson String
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  sessions    AnalysisSession[]
+
+  @@index([videoName])
+}
+
+model AnalysisSession {
+  id                    String          @id @default(cuid())
+  title                 String
+  modelId               String
+  modelName             String
+  videoName             String
+  videoSourceType       String          @default("LOCAL_FILE")
+  videoDurationSec      Float           @default(0)
+  videoWidth            Int             @default(0)
+  videoHeight           Int             @default(0)
+  confThreshold         Float
+  iouThreshold          Float
+  imgsz                 Int
+  targetFps             Int             @default(8)
+  trackerEnabled        Boolean         @default(true)
+  roiPresetId           String?
+  roiPreset             RoiPreset?      @relation(fields: [roiPresetId], references: [id], onDelete: SetNull)
+  roiPolygonJson        String?
+  status                String          @default("RUNNING")
+  notes                 String?
+
+  // Aggregated Crowd Counting Metrics
+  sampledFrames         Int             @default(0)
+  peakCount             Int             @default(0)
+  peakCountTimestampSec Float           @default(0)
+  avgCount              Float           @default(0)
+  minCount              Int             @default(0)
+  peakRoiCount          Int?
+  avgRoiCount           Float?
+  uniqueTrackCount      Int             @default(0)
+  uniqueTrackIdsJson    String          @default("[]")
+  avgConfidence         Float           @default(0)
+  lowConfidenceRate     Float           @default(0)
+  avgInferenceMs        Float           @default(0)
+  p95InferenceMs        Float           @default(0)
+
+  // Aggregated Accuracy Spot-Check Metrics
+  auditedFramesCount    Int             @default(0)
+  totalTruePositives    Int             @default(0)
+  totalFalsePositives   Int             @default(0)
+  totalFalseNegatives   Int             @default(0)
+  countMae              Float?
+  countBias             Float?
+  estimatedPrecision    Float?
+  estimatedRecall       Float?
+  estimatedF1           Float?
+
+  startedAt             DateTime        @default(now())
+  endedAt               DateTime?
+  updatedAt             DateTime        @updatedAt
+
+  samples               FrameSample[]
+  audits                AccuracyAudit[]
+
+  @@index([modelId])
+  @@index([videoName])
+  @@index([startedAt])
+}
+
+model FrameSample {
+  id                 String          @id @default(cuid())
+  sessionId          String
+  session            AnalysisSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  frameIndex         Int
+  videoTimestampSec  Float
+  totalCount         Int
+  roiCount           Int?
+  smoothedCount      Float
+  activeTrackCount   Int             @default(0)
+  activeTrackIdsJson String          @default("[]")
+  avgConfidence      Float           @default(0)
+  minConfidence      Float           @default(0)
+  maxConfidence      Float           @default(0)
+  lowConfidenceCount Int             @default(0)
+  inferenceMs        Float
+  detectionsJson     String          @default("[]")
+  createdAt          DateTime        @default(now())
+
+  @@index([sessionId, videoTimestampSec])
+}
+
+model AccuracyAudit {
+  id                String          @id @default(cuid())
+  sessionId         String
+  session           AnalysisSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  frameIndex        Int
+  videoTimestampSec Float
+  predictedCount    Int
+  predictedRoiCount Int?
+  actualCount       Int
+  truePositives     Int
+  falsePositives    Int
+  falseNegatives    Int
+  absCountError     Int
+  signedCountBias   Int
+  issueTagsJson     String          @default("[]")
+  note              String?
+  snapshotFilename  String?
+  createdAt         DateTime        @default(now())
+
+  @@index([sessionId, videoTimestampSec])
+}
