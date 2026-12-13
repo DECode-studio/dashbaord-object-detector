@@ -2,6 +2,8 @@
 
 Web dashboard berbasis **Next.js (TypeScript)** + **SQLite/Prisma** + **Python ROCm Inference Sidecar** untuk menguji model deteksi orang thermal UAV (**YOLO26n `best.pt`**) sambil memutar video dari perangkat lokal, lengkap dengan **ByteTrack tracking**, **ROI Polygon**, dan **Analitik Ketepatan & Crowd Counting**.
 
+Dashboard juga menyediakan **YOLO Dataset Labeling** di `/{lang}/labeling` untuk meninjau dataset lokal, menggambar/menggeser/mengubah ukuran/menghapus kotak, dan menyimpan anotasi langsung dalam format YOLO. Secara default API membaca folder `../dataset`; ubah `DATASET_ROOT` untuk menunjuk ke direktori lain yang berisi subfolder dataset seperti `realfromvideo/`.
+
 ## Arsitektur
 
 - **Frontend (`src/client`, `src/core`)**: Clean Architecture & DDD (`View -> Hook -> @needle-di/core UseCase -> Repository -> DataSource -> apiClient`), Zero `any`, dan dukungan 3 bahasa (`id` default, `en`, `zh`).
@@ -30,6 +32,7 @@ npm run dev
 Buka di browser:
 - Live Detector: `http://localhost:3000/id` (atau `/en`, `/zh`)
 - Analitik & Perbandingan Model: `http://localhost:3000/id/analytics`
+- Label Dataset YOLO: `http://localhost:3000/id/labeling`
 
 ## Perintah Pengembangan
 
