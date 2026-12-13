@@ -11,3 +11,10 @@ data/snapshots/
 inference-service/__pycache__/
 *.log
 .DS_Store
+
+# additionals
+.extra
+
+# local model weights and Python environments
+crowd-models/
+inference-service/.venv/
