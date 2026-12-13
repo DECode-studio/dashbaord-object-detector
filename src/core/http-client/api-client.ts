@@ -85,6 +85,22 @@ export class ApiClient {
     });
   }
 
+  async putJson<TResponse, TBody>(
+    url: string,
+    body: TBody,
+    options?: RequestOptions,
+  ): Promise<TResponse> {
+    return this.request<TResponse>(url, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+      },
+      body: JSON.stringify(body),
+      signal: options?.signal,
+    });
+  }
+
   async delete<TResponse>(url: string, options?: RequestOptions): Promise<TResponse> {
     return this.request<TResponse>(url, {
       method: "DELETE",
