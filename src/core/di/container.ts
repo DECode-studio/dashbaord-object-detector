@@ -9,6 +9,8 @@ import { SessionRemoteDataSource } from "@/client/data/session/data_source/sessi
 import { SessionRepositoryImpl } from "@/client/data/session/repository/session_repository_impl";
 import { VideoRemoteDataSource } from "@/client/data/video/data_source/video_data_source";
 import { VideoRepositoryImpl } from "@/client/data/video/repository/video_repository_impl";
+import { LabelingRemoteDataSource } from "@/client/data/labeling/data_source/labeling_data_source";
+import { LabelingRepositoryImpl } from "@/client/data/labeling/repository/labeling_repository_impl";
 import {
   DetectFrameUseCase,
   ResetTrackerUseCase,
@@ -32,6 +34,7 @@ import {
   UpdateSessionUseCase,
 } from "@/client/domain/session/usecase/session_usecase";
 import { GetPresetVideosUseCase } from "@/client/domain/video/usecase/video_usecase";
+import { LabelingUseCase } from "@/client/domain/labeling/usecase/labeling_usecase";
 
 export const DI_TOKENS = {
   GetWorkerHealthUseCase: new InjectionToken<GetWorkerHealthUseCase>(
@@ -77,6 +80,7 @@ export const DI_TOKENS = {
   AddAccuracyAuditUseCase: new InjectionToken<AddAccuracyAuditUseCase>(
     "AddAccuracyAuditUseCase",
   ),
+  LabelingUseCase: new InjectionToken<LabelingUseCase>("LabelingUseCase"),
 } as const;
 
 let singletonContainer: Container | null = null;
@@ -93,6 +97,7 @@ function buildContainer(): Container {
   const sessionRepository = new SessionRepositoryImpl(
     new SessionRemoteDataSource(),
   );
+  const labelingRepository = new LabelingRepositoryImpl(new LabelingRemoteDataSource());
 
   container.bindAll(
     {
@@ -154,6 +159,10 @@ function buildContainer(): Container {
     {
       provide: DI_TOKENS.AddAccuracyAuditUseCase,
       useFactory: () => new AddAccuracyAuditUseCase(sessionRepository),
+    },
+    {
+      provide: DI_TOKENS.LabelingUseCase,
+      useFactory: () => new LabelingUseCase(labelingRepository),
     },
   );
 

@@ -22,4 +22,11 @@ export const API_ROUTES = {
   roiPresets: `${API_V1_PREFIX}/roi-presets`,
   roiPresetById: (id: string): string =>
     `${API_V1_PREFIX}/roi-presets/${encodeURIComponent(id)}`,
+  labelingDatasets: `${API_V1_PREFIX}/labeling/datasets`,
+  labelingFrames: (datasetId: string, groupId: string): string =>
+    `${API_V1_PREFIX}/labeling/datasets/${encodeURIComponent(datasetId)}/groups/${encodeURIComponent(groupId)}/frames`,
+  labelingFrame: (datasetId: string, groupId: string, frameId: string): string =>
+    `${API_V1_PREFIX}/labeling/datasets/${encodeURIComponent(datasetId)}/frames/${encodeURIComponent(groupId)}/${encodeURIComponent(frameId)}`,
+  labelingImage: (datasetId: string, groupId: string, frameId: string): string =>
+    `${API_V1_PREFIX}/labeling/datasets/${encodeURIComponent(datasetId)}/images/${encodeURIComponent(groupId)}/${encodeURIComponent(frameId)}`,
 } as const;

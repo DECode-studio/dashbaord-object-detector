@@ -9,4 +9,5 @@ export function isSupportedLocale(value: string): value is Locale {
 export const PAGE_ROUTES = {
   detector: (lang: Locale): string => `/${lang}`,
   analytics: (lang: Locale): string => `/${lang}/analytics`,
+  labeling: (lang: Locale): string => `/${lang}/labeling`,
 } as const;
