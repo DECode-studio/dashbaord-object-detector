@@ -16,6 +16,7 @@ interface AppHeaderProps {
   readonly workerHealth: WorkerHealthEntity | null;
   readonly workerError: string | null;
   readonly isCheckingWorker?: boolean;
+  readonly showWorkerStatus?: boolean;
 }
 
 export function AppHeader({
@@ -23,13 +24,15 @@ export function AppHeader({
   workerHealth,
   workerError,
   isCheckingWorker = false,
+  showWorkerStatus = true,
 }: AppHeaderProps) {
   const pathname = usePathname();
   const t = getTranslator(locale);
 
   const isAnalytics = pathname.includes("/analytics");
+  const isLabeling = pathname.includes("/labeling");
   const getLocaleHref = (targetLocale: Locale): string =>
-    isAnalytics ? PAGE_ROUTES.analytics(targetLocale) : PAGE_ROUTES.detector(targetLocale);
+    isAnalytics ? PAGE_ROUTES.analytics(targetLocale) : isLabeling ? PAGE_ROUTES.labeling(targetLocale) : PAGE_ROUTES.detector(targetLocale);
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-950/90 backdrop-blur">
@@ -50,7 +53,7 @@ export function AppHeader({
           <Link
             href={PAGE_ROUTES.detector(locale)}
             className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${
-              !isAnalytics
+              !isAnalytics && !isLabeling
                 ? "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/40"
                 : "text-slate-400 hover:text-slate-200"
             }`}
@@ -69,9 +72,20 @@ export function AppHeader({
             <BarChart3 className="h-3.5 w-3.5" />
             {t.app.navAnalytics}
           </Link>
+          <Link
+            href={PAGE_ROUTES.labeling(locale)}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition ${
+              isLabeling
+                ? "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/40"
+                : "text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            {t.app.navLabeling}
+          </Link>
         </nav>
 
         <div className="flex items-center gap-3">
+          {showWorkerStatus ? (
           <div
             className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium ring-1 ${
               isCheckingWorker
@@ -99,6 +113,7 @@ export function AppHeader({
                   : t.app.workerOffline}
             </span>
           </div>
+          ) : null}
 
           <div className="flex items-center rounded-lg bg-slate-900 p-0.5 ring-1 ring-slate-800">
             {SUPPORTED_LOCALES.map((item) => (
