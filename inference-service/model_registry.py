@@ -12,14 +12,14 @@ from typing import Any
 
 import yaml
 
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_RUNS_ROOT = Path(
-    os.environ.get(
-        "MODEL_RUNS_ROOT",
-        "/projects/crowd-counting/crowd-counting-training/runs/thermal",
-    )
+    os.environ.get("MODEL_RUNS_ROOT", str(PROJECT_ROOT / "crowd-models"))
 )
-DEFAULT_PREFERRED_RUN = os.environ.get("DEFAULT_MODEL_RUN", "baseline.rZDHHr")
-
+# DEFAULT_PREFERRED_RUN = os.environ.get("DEFAULT_MODEL_RUN", "baseline.rZDHHr")
+# DEFAULT_PREFERRED_RUN = os.environ.get("DEFAULT_MODEL_RUN", "combined.ijggcB")
+# DEFAULT_PREFERRED_RUN = os.environ.get("DEFAULT_MODEL_RUN", "narada.yolo11.i")
+DEFAULT_PREFERRED_RUN = os.environ.get("DEFAULT_MODEL_RUN", "narada.yolo11.ii")
 
 @dataclass(frozen=True)
 class ModelMetadata:
