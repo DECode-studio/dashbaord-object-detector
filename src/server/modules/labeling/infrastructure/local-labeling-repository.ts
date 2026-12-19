@@ -195,15 +195,19 @@ export class LocalLabelingRepository implements LabelingRepository {
       if (!Number.isInteger(annotation.classId) || annotation.classId < 0 || annotation.classId >= classes.length) {
         throw new BadRequestError("Annotation class id is not defined by this dataset");
       }
-      if (annotation.cx - annotation.width / 2 < 0 || annotation.cx + annotation.width / 2 > 1 ||
-          annotation.cy - annotation.height / 2 < 0 || annotation.cy + annotation.height / 2 > 1) {
-        throw new BadRequestError("Annotation box must stay within the image bounds");
-      }
     }
     const labelPath = resolve(labelDir, `${key.frameId}.txt`);
-    const lines = detail.annotations.map(({ classId, cx, cy, width, height }) =>
-      `${classId} ${cx.toFixed(6)} ${cy.toFixed(6)} ${width.toFixed(6)} ${height.toFixed(6)}`,
-    );
+    const lines = detail.annotations.map(({ classId, cx, cy, width, height }) => {
+      const left = Math.max(0, Math.min(1, cx - width / 2));
+      const right = Math.max(0, Math.min(1, cx + width / 2));
+      const top = Math.max(0, Math.min(1, cy - height / 2));
+      const bottom = Math.max(0, Math.min(1, cy + height / 2));
+      const clampedCx = (left + right) / 2;
+      const clampedCy = (top + bottom) / 2;
+      const clampedWidth = Math.max(0, right - left);
+      const clampedHeight = Math.max(0, bottom - top);
+      return `${classId} ${clampedCx.toFixed(6)} ${clampedCy.toFixed(6)} ${clampedWidth.toFixed(6)} ${clampedHeight.toFixed(6)}`;
+    });
     await this.writeAtomically(labelPath, lines.length ? `${lines.join("\n")}\n` : "");
 
     const reviewPath = resolve(datasetPath, "review_status.json");
