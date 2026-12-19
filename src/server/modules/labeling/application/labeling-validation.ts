@@ -16,18 +16,13 @@ export const FrameParamsSchema = GroupParamsSchema.extend({
 
 export const AnnotationSchema = z.object({
   classId: z.number().int().nonnegative(),
-  cx: z.number().min(0).max(1),
-  cy: z.number().min(0).max(1),
-  width: z.number().positive().max(1),
-  height: z.number().positive().max(1),
-}).superRefine((box, context) => {
-  if (box.cx - box.width / 2 < 0 || box.cx + box.width / 2 > 1 ||
-      box.cy - box.height / 2 < 0 || box.cy + box.height / 2 > 1) {
-    context.addIssue({ code: "custom", message: "Box must stay within image bounds" });
-  }
+  cx: z.number().finite().min(0).max(1),
+  cy: z.number().finite().min(0).max(1),
+  width: z.number().finite().positive().max(1),
+  height: z.number().finite().positive().max(1),
 });
 
 export const SaveFrameSchema = z.object({
-  annotations: z.array(AnnotationSchema).max(1000),
+  annotations: z.array(AnnotationSchema),
   reviewed: z.boolean(),
 });
