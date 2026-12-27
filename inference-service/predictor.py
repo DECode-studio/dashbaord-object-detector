@@ -5,7 +5,8 @@ from __future__ import annotations
 import threading
 import time
 from dataclasses import dataclass
-from typing import Any
+from types import SimpleNamespace
+from typing import TYPE_CHECKING, Any
 
 import cv2
 import numpy as np
@@ -13,6 +14,14 @@ import torch
 from ultralytics import YOLO
 
 from model_registry import ModelMetadata, ModelRegistry
+
+if TYPE_CHECKING:
+    from ultralytics.engine.results import Boxes
+    from ultralytics.trackers.byte_tracker import BYTETracker
+
+
+TRACK_LOW_CONFIDENCE = 0.10
+TRACK_START_CONFIDENCE = 0.25
 
 
 @dataclass(frozen=True)
@@ -68,7 +77,7 @@ class WarmYoloPredictor:
         self._registry = registry
         self._lock = threading.Lock()
         self._models: dict[str, YOLO] = {}
-        self._active_stream_by_model: dict[str, str] = {}
+        self._trackers: dict[str, tuple[str, BYTETracker]] = {}
         self._gpu_available = bool(torch.cuda.is_available())
         self._device: str = "0" if self._gpu_available else "cpu"
         self._gpu_name: str | None = (
@@ -117,29 +126,40 @@ class WarmYoloPredictor:
         with self._lock:
             self._get_or_load_unlocked(default_meta)
 
-    def _reset_tracker_unlocked(self, model_id: str) -> None:
-        model = self._models.get(model_id)
-        if model is None:
-            return
-        predictor = getattr(model, "predictor", None)
-        if predictor is not None:
-            trackers = getattr(predictor, "trackers", None)
-            if trackers:
-                for tracker in trackers:
-                    if hasattr(tracker, "reset"):
-                        tracker.reset()
-            model.predictor = None
-        self._active_stream_by_model.pop(model_id, None)
-
     def reset_tracker(self, model_id: str | None = None) -> list[str]:
         with self._lock:
             target_ids = [model_id] if model_id else list(self._models.keys())
             reset_ids: list[str] = []
             for mid in target_ids:
                 if mid in self._models:
-                    self._reset_tracker_unlocked(mid)
+                    self._trackers.pop(mid, None)
                     reset_ids.append(mid)
             return reset_ids
+
+    def _track_ids_unlocked(
+        self, model_id: str, stream_id: str, boxes: Boxes, frame: np.ndarray, conf: float
+    ) -> dict[int, int]:
+        from ultralytics.trackers.byte_tracker import BYTETracker
+
+        start_confidence = max(conf, TRACK_START_CONFIDENCE)
+        active = self._trackers.get(model_id)
+        if active is None or active[0] != stream_id:
+            tracker = BYTETracker(SimpleNamespace(
+                track_high_thresh=start_confidence,
+                track_low_thresh=TRACK_LOW_CONFIDENCE,
+                new_track_thresh=start_confidence,
+                track_buffer=30,
+                match_thresh=0.8,
+                fuse_score=True,
+            ))
+            self._trackers[model_id] = (stream_id, tracker)
+        else:
+            tracker = active[1]
+            tracker.args.track_high_thresh = start_confidence
+            tracker.args.new_track_thresh = start_confidence
+
+        # ByteTrack returns the originating YOLO box index in the last column.
+        return {int(row[-1]): int(row[4]) for row in tracker.update(boxes, frame)}
 
     def predict_bytes(
         self,
@@ -164,61 +184,42 @@ class WarmYoloPredictor:
 
         with self._lock:
             model = self._get_or_load_unlocked(meta)
-
-            if tracker_enabled:
-                prev_stream = self._active_stream_by_model.get(meta.id)
-                if prev_stream is not None and prev_stream != stream_session_id:
-                    self._reset_tracker_unlocked(meta.id)
-                self._active_stream_by_model[meta.id] = stream_session_id
-
             t0 = time.perf_counter()
-            if tracker_enabled:
-                results = model.track(
-                    source=frame,
-                    conf=conf,
-                    iou=iou,
-                    imgsz=imgsz,
-                    classes=[0],
-                    device=self._device,
-                    persist=True,
-                    tracker="bytetrack.yaml",
-                    verbose=False,
-                )
-            else:
-                results = model.predict(
-                    source=frame,
-                    conf=conf,
-                    iou=iou,
-                    imgsz=imgsz,
-                    classes=[0],
-                    device=self._device,
-                    verbose=False,
-                )
+            results = model.predict(
+                source=frame,
+                conf=min(conf, TRACK_LOW_CONFIDENCE) if tracker_enabled else conf,
+                iou=iou,
+                imgsz=imgsz,
+                classes=[0],
+                device=self._device,
+                verbose=False,
+            )
+            result_boxes = results[0].boxes if results else None
+            boxes = result_boxes.cpu().numpy() if result_boxes is not None else None
+            track_ids: dict[int, int] = {}
+            if tracker_enabled and boxes is not None:
+                track_ids = self._track_ids_unlocked(meta.id, stream_session_id, boxes, frame, conf)
+            elif not tracker_enabled:
+                self._trackers.pop(meta.id, None)
             elapsed_ms = (time.perf_counter() - t0) * 1000.0
 
         detections: list[DetectionItem] = []
-        if results and results[0].boxes is not None:
-            boxes = results[0].boxes
-            xyxy = boxes.xyxy.cpu().numpy()
-            confs = boxes.conf.cpu().numpy()
-            clss = boxes.cls.cpu().numpy()
-            ids = boxes.id.cpu().numpy() if boxes.id is not None else None
+        if boxes is not None:
             names = results[0].names or {0: "person"}
-
-            for idx in range(len(xyxy)):
-                x1_px, y1_px, x2_px, y2_px = xyxy[idx]
-                cls_id = int(clss[idx])
-                track_id = int(ids[idx]) if ids is not None else None
+            # Render and count raw YOLO boxes even before ByteTrack confirms an ID.
+            for idx in np.flatnonzero(boxes.conf >= conf):
+                x1_px, y1_px, x2_px, y2_px = boxes.xyxy[idx]
+                cls_id = int(boxes.cls[idx])
                 detections.append(
                     DetectionItem(
                         x1=max(0.0, min(1.0, float(x1_px) / width)),
                         y1=max(0.0, min(1.0, float(y1_px) / height)),
                         x2=max(0.0, min(1.0, float(x2_px) / width)),
                         y2=max(0.0, min(1.0, float(y2_px) / height)),
-                        confidence=round(float(confs[idx]), 4),
+                        confidence=round(float(boxes.conf[idx]), 4),
                         class_id=cls_id,
                         class_name=str(names.get(cls_id, "person")),
-                        track_id=track_id,
+                        track_id=track_ids.get(int(idx)),
                     )
                 )
 
